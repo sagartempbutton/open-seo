@@ -101,5 +101,54 @@
         },
       ],
     },
+    // Self-hosted SEO-report API for tempbutton.com. Deploy with:
+    //   SITE_URL=https://seo.tempbutton.com CLOUDFLARE_ENV=tempbutton \
+    //   VITE_REQUIRE_TURNSTILE=1 pnpm build && wrangler deploy -e tempbutton
+    // Secrets (survive deploys, set once per env):
+    //   wrangler secret put <NAME> -e tempbutton
+    //   DATAFORSEO_API_KEY OPENROUTER_API_KEY TURNSTILE_SECRET_KEY
+    //   LOOPS_API_KEY LOOPS_SEO_REPORT_READY_ID LOOPS_SEO_REPORT_FAILED_ID
+    // The form lives in tempbutton.com's own repo and POSTs cross-origin to
+    // https://seo.tempbutton.com/api/seo-report; that origin is the partner
+    // origin below. Named envs do not inherit bindings, so each is repeated.
+    "tempbutton": {
+      "name": "open-seo-landing-tempbutton",
+      "workers_dev": true,
+      "preview_urls": false,
+      "routes": [
+        {
+          "pattern": "seo.tempbutton.com",
+          "custom_domain": true,
+        },
+      ],
+      "vars": {
+        // Start small; raise once you trust the spend. Caps DataForSEO +
+        // OpenRouter cost across all reports in a day.
+        "FREE_TOOLS_DAILY_BUDGET_USD": "10",
+        "SEO_REPORT_PARTNER_ORIGINS": "https://tempbutton.com,https://www.tempbutton.com",
+        "SEO_REPORT_MODEL": "openai/gpt-6.2-sol",
+        "SEO_REPORT_MODEL_EFFORT": "medium",
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "FREE_TOOL_BUDGET", "class_name": "FreeToolBudget" },
+          { "name": "SEO_REPORT_DESK", "class_name": "SeoReportDesk" },
+        ],
+      },
+      "workflows": [
+        {
+          "name": "seo-report-tempbutton",
+          "binding": "SEO_REPORT_WORKFLOW",
+          "class_name": "SeoReportWorkflow",
+        },
+      ],
+      "ratelimits": [
+        {
+          "name": "BACKLINK_CHECK_RATE_LIMIT",
+          "namespace_id": "1001",
+          "simple": { "limit": 5, "period": 60 },
+        },
+      ],
+    },
   },
 }
